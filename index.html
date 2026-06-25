@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tennis scorebord generator</title>
+<style>
+  :root{
+    --bg:#0e1626;
+    --yellow:#e9eb4f;
+    --blue:#2a4fe0;
+    --serve:#54e0b6;
+    --name:#ffffff;
+    --sep:rgba(255,255,255,.06);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:#14171c;color:#e8eaed;padding:18px;-webkit-font-smoothing:antialiased;
+  }
+  h1{font-size:18px;font-weight:700;margin-bottom:2px}
+  .sub{font-size:13px;color:#9aa0a8;margin-bottom:20px}
+
+  .stage{
+    background:#1f242b;border:1px solid #2a2f37;border-radius:12px;
+    padding:26px 18px;display:flex;justify-content:center;margin-bottom:22px;
+  }
+  #board{
+    background:var(--bg);border-radius:3px;overflow:hidden;display:inline-block;
+    font-family:"Arial Narrow",Arial,Helvetica,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4);
+  }
+  .row{display:flex;align-items:stretch;height:46px}
+  .row + .row{border-top:1px solid rgba(0,0,0,.45)}
+  .serve{width:22px;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--serve)}
+  .name{
+    color:var(--name);font-weight:700;font-size:21px;letter-spacing:.4px;text-transform:uppercase;
+    display:flex;align-items:center;padding-right:18px;min-width:140px;white-space:nowrap;
+  }
+  .cell{
+    flex:0 0 auto;width:42px;display:flex;align-items:center;justify-content:center;
+    font-size:21px;font-weight:700;border-left:1px solid var(--sep);
+  }
+  .cell.completed{color:var(--yellow)}
+  .cell.live{color:#fff}
+  .cell.current{background:var(--blue);color:#fff;border-left-color:transparent}
+
+  .panel{background:#1b1f25;border:1px solid #2a2f37;border-radius:12px;padding:16px;margin-bottom:16px}
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.6px;color:#8b929b;margin-bottom:12px;font-weight:600}
+  label{display:block;font-size:12px;color:#9aa0a8;margin-bottom:5px}
+  input[type=text]{width:100%;background:#0e1116;border:1px solid #313842;border-radius:8px;color:#fff;padding:9px 11px;font-size:14px}
+  input[type=text]:focus{outline:none;border-color:var(--blue)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:12px}
+  .field:last-child{margin-bottom:0}
+
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{flex:1;min-width:90px;background:#0e1116;border:1px solid #313842;color:#cfd3d8;padding:9px;border-radius:8px;font-size:13px;cursor:pointer}
+  .seg button.active{background:var(--blue);border-color:var(--blue);color:#fff}
+
+  .colhead{display:grid;grid-template-columns:1fr 64px 64px 34px;gap:8px;font-size:11px;color:#7d848d;margin-bottom:6px;padding:0 2px}
+  .colrow{display:grid;grid-template-columns:1fr 64px 64px 34px;gap:8px;margin-bottom:8px;align-items:center}
+  .colrow select{width:100%;background:#0e1116;border:1px solid #313842;border-radius:8px;color:#fff;padding:9px;font-size:13px}
+  .colrow input{width:100%;background:#0e1116;border:1px solid #313842;border-radius:8px;color:#fff;padding:9px;font-size:14px;text-align:center}
+  .colrow .del{background:#2a1416;border:1px solid #4a2024;color:#ff8a8a;border-radius:8px;padding:9px 0;cursor:pointer;font-size:15px;line-height:1}
+  .addbtn{width:100%;background:#0e1116;border:1px dashed #3a424d;color:#aeb4bc;padding:10px;border-radius:8px;cursor:pointer;font-size:13px;margin-top:4px}
+  .colors{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px}
+  .colorpick{display:flex;align-items:center;gap:8px}
+  .colorpick input[type=color]{width:34px;height:34px;border:none;border-radius:8px;background:none;cursor:pointer;padding:0}
+  .colorpick span{font-size:12px;color:#aeb4bc}
+
+  .export{width:100%;background:var(--blue);border:none;color:#fff;font-weight:700;padding:14px;border-radius:10px;font-size:15px;cursor:pointer}
+  .export:active{opacity:.85}
+  .hint{font-size:12px;color:#7d848d;margin-top:8px;text-align:center}
+  #resultImg{max-width:100%;border-radius:3px;display:block;margin-bottom:12px;background:#000}
+  a.dl{display:block;text-align:center;text-decoration:none}
+</style>
+</head>
+<body>
+
+<h1>Tennis scorebord generator</h1>
+<p class="sub">Vul je eigen stand in en exporteer het scorebord als afbeelding.</p>
+
+<div class="stage"><div id="board"></div></div>
+
+<div class="panel">
+  <h2>Spelers</h2>
+  <div class="grid2">
+    <div class="field"><label>Naam boven</label><input type="text" id="p1name"></div>
+    <div class="field"><label>Naam onder</label><input type="text" id="p2name"></div>
+  </div>
+  <div class="field">
+    <label>Wie heeft de opslag (stip)</label>
+    <div class="seg" id="serveSeg">
+      <button data-serve="p1">Boven</button>
+      <button data-serve="p2">Onder</button>
+      <button data-serve="none">Geen</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Kolommen</h2>
+  <div class="colhead"><div>Type</div><div style="text-align:center">Boven</div><div style="text-align:center">Onder</div><div></div></div>
+  <div id="cols"></div>
+  <button class="addbtn" id="addCol">+ Kolom toevoegen</button>
+</div>
+
+<div class="panel">
+  <h2>Kleuren</h2>
+  <div class="colors">
+    <div class="colorpick"><input type="color" id="c_bg" value="#0e1626"><span>Achtergrond</span></div>
+    <div class="colorpick"><input type="color" id="c_yellow" value="#e9eb4f"><span>Setscore</span></div>
+    <div class="colorpick"><input type="color" id="c_blue" value="#2a4fe0"><span>Huidige set</span></div>
+    <div class="colorpick"><input type="color" id="c_serve" value="#54e0b6"><span>Opslag-stip</span></div>
+  </div>
+</div>
+
+<button class="export" id="exportBtn">Exporteer als afbeelding (PNG)</button>
+<p class="hint">De afbeelding verschijnt hieronder op hoge resolutie.</p>
+
+<div class="panel" id="resultPanel" style="display:none;margin-top:16px">
+  <h2>Resultaat</h2>
+  <img id="resultImg" alt="Geëxporteerd scorebord">
+  <a id="dlLink" class="export dl" download="scorebord.png">Download afbeelding</a>
+  <p class="hint">Op mobiel: houd de afbeelding ingedrukt en kies "Afbeelding bewaren".</p>
+</div>
+
+<script>
+const state = {
+  p1name:"DJOKOVIC", p2name:"DRAPER", serve:"p2",
+  cols:[
+    {type:"completed",p1:"6",p2:"4"},
+    {type:"completed",p1:"4",p2:"6"},
+    {type:"current",  p1:"6",p2:"6"},
+    {type:"live",     p1:"4",p2:"5"},
+  ],
+  colors:{bg:"#0e1626",yellow:"#e9eb4f",blue:"#2a4fe0",serve:"#54e0b6",name:"#ffffff"}
+};
+
+function applyColors(){
+  const r=document.documentElement.style;
+  r.setProperty('--bg',state.colors.bg);
+  r.setProperty('--yellow',state.colors.yellow);
+  r.setProperty('--blue',state.colors.blue);
+  r.setProperty('--serve',state.colors.serve);
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+
+function renderBoard(){
+  const board=document.getElementById('board');
+  const mkRow=(who)=>{
+    const name=who==='p1'?state.p1name:state.p2name;
+    const cells=state.cols.map(c=>{
+      const val=(who==='p1'?c.p1:c.p2)||'';
+      return `<div class="cell ${c.type}">${escapeHtml(val)}</div>`;
+    }).join('');
+    const dot=state.serve===who?'<span class="dot"></span>':'';
+    return `<div class="row"><div class="serve">${dot}</div><div class="name">${escapeHtml(name)}</div>${cells}</div>`;
+  };
+  board.innerHTML=mkRow('p1')+mkRow('p2');
+}
+
+function renderCols(){
+  const wrap=document.getElementById('cols');
+  wrap.innerHTML=state.cols.map((c,i)=>`
+    <div class="colrow">
+      <select data-i="${i}" class="ctype">
+        <option value="completed" ${c.type==='completed'?'selected':''}>Set (geel)</option>
+        <option value="current" ${c.type==='current'?'selected':''}>Huidige set (blauw)</option>
+        <option value="live" ${c.type==='live'?'selected':''}>Live game (wit)</option>
+      </select>
+      <input data-i="${i}" class="cp1" type="text" value="${escapeHtml(c.p1)}">
+      <input data-i="${i}" class="cp2" type="text" value="${escapeHtml(c.p2)}">
+      <button class="del" data-i="${i}" title="Verwijderen">&times;</button>
+    </div>`).join('');
+  wrap.querySelectorAll('.ctype').forEach(el=>el.onchange=e=>{state.cols[e.target.dataset.i].type=e.target.value;renderBoard();});
+  wrap.querySelectorAll('.cp1').forEach(el=>el.oninput=e=>{state.cols[e.target.dataset.i].p1=e.target.value;renderBoard();});
+  wrap.querySelectorAll('.cp2').forEach(el=>el.oninput=e=>{state.cols[e.target.dataset.i].p2=e.target.value;renderBoard();});
+  wrap.querySelectorAll('.del').forEach(el=>el.onclick=e=>{
+    if(state.cols.length<=1)return;
+    state.cols.splice(e.target.dataset.i,1);renderCols();renderBoard();
+  });
+}
+
+document.getElementById('p1name').value=state.p1name;
+document.getElementById('p2name').value=state.p2name;
+document.getElementById('p1name').oninput=e=>{state.p1name=e.target.value;renderBoard();};
+document.getElementById('p2name').oninput=e=>{state.p2name=e.target.value;renderBoard();};
+
+function refreshServeSeg(){
+  document.querySelectorAll('#serveSeg button').forEach(b=>b.classList.toggle('active',b.dataset.serve===state.serve));
+}
+document.querySelectorAll('#serveSeg button').forEach(b=>b.onclick=()=>{state.serve=b.dataset.serve;refreshServeSeg();renderBoard();});
+document.getElementById('addCol').onclick=()=>{state.cols.push({type:'completed',p1:'0',p2:'0'});renderCols();renderBoard();};
+
+const colorMap={c_bg:'bg',c_yellow:'yellow',c_blue:'blue',c_serve:'serve'};
+Object.keys(colorMap).forEach(id=>{
+  const el=document.getElementById(id);
+  el.value=state.colors[colorMap[id]];
+  el.oninput=e=>{state.colors[colorMap[id]]=e.target.value;applyColors();};
+});
+
+/* ---------- export: teken direct op canvas, geen externe library ---------- */
+const SERVE_W=22, CELL_W=42, ROW_H=46, NAME_MIN=140, NAME_PAD_R=18, RADIUS=3, FONT='bold 21px "Arial Narrow", Arial, sans-serif';
+
+function roundRect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);
+  ctx.arcTo(x+w,y,x+w,y+h,r);
+  ctx.arcTo(x+w,y+h,x,y+h,r);
+  ctx.arcTo(x,y+h,x,y,r);
+  ctx.arcTo(x,y,x+w,y,r);
+  ctx.closePath();
+}
+
+function buildCanvas(scale){
+  const measure=document.createElement('canvas').getContext('2d');
+  measure.font=FONT;
+  const t1=measure.measureText(state.p1name.toUpperCase()).width;
+  const t2=measure.measureText(state.p2name.toUpperCase()).width;
+  const nameW=Math.max(NAME_MIN, Math.ceil(Math.max(t1,t2))+NAME_PAD_R);
+  const cols=state.cols.length;
+  const W=SERVE_W+nameW+cols*CELL_W, H=ROW_H*2;
+
+  const canvas=document.createElement('canvas');
+  canvas.width=Math.round(W*scale); canvas.height=Math.round(H*scale);
+  const ctx=canvas.getContext('2d');
+  ctx.scale(scale,scale);
+
+  roundRect(ctx,0,0,W,H,RADIUS); ctx.clip();
+  ctx.fillStyle=state.colors.bg; ctx.fillRect(0,0,W,H);
+
+  const startX=SERVE_W+nameW;
+  state.cols.forEach((c,i)=>{ if(c.type==='current'){ctx.fillStyle=state.colors.blue;ctx.fillRect(startX+i*CELL_W,0,CELL_W,H);} });
+
+  ctx.lineWidth=1; ctx.strokeStyle='rgba(255,255,255,0.06)';
+  state.cols.forEach((c,i)=>{
+    if(c.type==='current')return;
+    const x=startX+i*CELL_W+0.5;
+    ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke();
+  });
+  ctx.strokeStyle='rgba(0,0,0,0.45)';
+  ctx.beginPath(); ctx.moveTo(0,ROW_H+0.5); ctx.lineTo(W,ROW_H+0.5); ctx.stroke();
+
+  const rows=[{who:'p1',name:state.p1name,y:ROW_H/2},{who:'p2',name:state.p2name,y:ROW_H+ROW_H/2}];
+  rows.forEach(r=>{
+    if(state.serve===r.who){ctx.fillStyle=state.colors.serve;ctx.beginPath();ctx.arc(SERVE_W/2,r.y,4.5,0,Math.PI*2);ctx.fill();}
+    ctx.font=FONT; ctx.textBaseline='middle';
+    ctx.fillStyle=state.colors.name; ctx.textAlign='left';
+    ctx.fillText(r.name.toUpperCase(),SERVE_W,r.y+1);
+    ctx.textAlign='center';
+    state.cols.forEach((c,i)=>{
+      const val=(r.who==='p1'?c.p1:c.p2)||'';
+      ctx.fillStyle=c.type==='completed'?state.colors.yellow:'#ffffff';
+      ctx.fillText(val,startX+i*CELL_W+CELL_W/2,r.y+1);
+    });
+  });
+  return canvas;
+}
+
+document.getElementById('exportBtn').onclick=()=>{
+  try{
+    const canvas=buildCanvas(4);
+    const url=canvas.toDataURL('image/png');
+    document.getElementById('resultImg').src=url;
+    document.getElementById('dlLink').href=url;
+    const panel=document.getElementById('resultPanel');
+    panel.style.display='block';
+    panel.scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(err){
+    alert('Export mislukt: '+err.message);
+  }
+};
+
+applyColors(); refreshServeSeg(); renderCols(); renderBoard();
+</script>
+</body>
+</html>
